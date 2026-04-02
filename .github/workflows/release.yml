@@ -110,14 +110,14 @@ jobs:
 
       - name: Upload performance results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-results-${{ github.ref_name }}
           path: test-results/perf/perf-results.json
           if-no-files-found: warn
 
       - name: Upload release artifacts for promotion
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-artifacts
           path: release/**
