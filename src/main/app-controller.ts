@@ -52,6 +52,7 @@ import { GOOGLE_SIGN_OUT_URL, KEEP_BROWSER_URL, KEEP_URL } from "./constants.js"
 import type { LaunchRequest } from "./launch-actions.js";
 import { hasPlaceholderMetadata } from "./app-metadata.js";
 import { assertTrustedLocalRendererUrl, isTrustedLocalRendererUrl, resolveExternalLinkTarget } from "./security.js";
+import { SmokeCoordinator } from "./smoke-coordinator.js";
 import { AppStateStore } from "./state-store.js";
 import { UpdateService } from "./update-service.js";
 
@@ -125,6 +126,7 @@ export class AppController {
   private isQuitting = false;
   private safeMode = false;
   private updaterDisabled = false;
+  private smokeCoordinator?: SmokeCoordinator;
 
   public constructor(
     private readonly stateStore: AppStateStore,
@@ -134,6 +136,11 @@ export class AppController {
   public async initialize(initialLaunch: LaunchRequest): Promise<void> {
     this.safeMode = initialLaunch.safeMode;
     this.updaterDisabled = initialLaunch.updaterDisabled;
+    this.smokeCoordinator = new SmokeCoordinator({
+      enabled: initialLaunch.smokeMode === true,
+      reportPath: initialLaunch.smokeReportPath,
+      packaged: app.isPackaged
+    });
 
     if (initialLaunch.resetWrapperState) {
       await this.resetWrapperStateInPlace();
@@ -154,7 +161,7 @@ export class AppController {
     );
     this.refreshUserTasks();
 
-    if (process.env.KEEPS_OPEN_SETTINGS_ON_START === "1") {
+    if (process.env.KEEPS_OPEN_SETTINGS_ON_START === "1" || this.smokeCoordinator.isEnabled) {
       await this.openSettingsWindow();
     }
 
@@ -305,6 +312,7 @@ export class AppController {
 
     this.settingsWindow.webContents.on("did-finish-load", () => {
       this.emitSnapshot();
+      void this.captureLocalSmokeBridge("settings", this.settingsWindow?.webContents);
     });
 
     this.configureLocalContents(this.settingsWindow.webContents);
@@ -344,6 +352,10 @@ export class AppController {
 
     this.onboardingWindow.webContents.on("did-finish-load", () => {
       this.emitSnapshot();
+      void this.captureLocalSmokeBridge("onboarding", this.onboardingWindow?.webContents);
+      if (this.smokeCoordinator?.isEnabled) {
+        void this.completeOnboardingForSmokeTest();
+      }
     });
 
     this.configureLocalContents(this.onboardingWindow.webContents);
@@ -710,6 +722,7 @@ export class AppController {
 
     contents.on("did-finish-load", () => {
       this.handleSuccessfulNavigation(profileId, contents.getURL());
+      void this.captureRemoteSmokeBridge(profileId, contents, contents.getURL());
     });
 
     if (!watchForBlockedState) {
@@ -719,6 +732,7 @@ export class AppController {
     contents.on("did-navigate", () => {
       this.handlePotentialBlockedSignIn(profileId, contents.getURL(), contents.getTitle());
       this.handleSuccessfulNavigation(profileId, contents.getURL());
+      void this.captureRemoteSmokeBridge(profileId, contents, contents.getURL());
     });
 
     contents.on("page-title-updated", () => {
@@ -885,7 +899,78 @@ export class AppController {
     this.closeRecoveryWindow(profileId);
   }
 
+  private async captureLocalSmokeBridge(
+    surface: "settings" | "onboarding",
+    contents?: WebContents
+  ): Promise<void> {
+    if (!this.smokeCoordinator?.isEnabled || !contents || contents.isDestroyed()) {
+      return;
+    }
+
+    try {
+      const bridgeType = await contents.executeJavaScript("typeof window.keeps?.settings?.get", true);
+      const report = await this.smokeCoordinator.recordLocalSurface(surface, String(bridgeType));
+      this.completeSmokeTest(report);
+    } catch (error) {
+      const report = await this.smokeCoordinator.recordFailure(`local.${surface}.bridge`, error);
+      this.completeSmokeTest(report);
+    }
+  }
+
+  private async captureRemoteSmokeBridge(profileId: string, contents: WebContents, url: string): Promise<void> {
+    if (!this.smokeCoordinator?.isEnabled || contents.isDestroyed() || !(isKeepUrl(url) || url === "about:blank")) {
+      return;
+    }
+
+    try {
+      const bridgeType = await contents.executeJavaScript("typeof window.keeps", true);
+      const report = await this.smokeCoordinator.recordRemoteSurface(profileId, String(bridgeType));
+      this.completeSmokeTest(report);
+    } catch (error) {
+      const report = await this.smokeCoordinator.recordFailure("remote.keep.bridge", error);
+      this.completeSmokeTest(report);
+    }
+  }
+
+  private async completeOnboardingForSmokeTest(): Promise<void> {
+    if (!this.smokeCoordinator?.isEnabled) {
+      return;
+    }
+
+    const settings = this.stateStore.getSettings();
+    if (!settings.hasCompletedOnboarding) {
+      this.stateStore.updateSettings({
+        hasCompletedOnboarding: true,
+        openSettingsOnNextLaunch: false
+      });
+      this.emitSnapshot();
+    }
+
+    const profileId = this.resolveFallbackProfileId();
+    if (!this.profileShells.has(profileId)) {
+      await this.openProfileWindow(profileId, {
+        show: true,
+        focus: false
+      });
+    }
+  }
+
+  private completeSmokeTest(report?: { success?: boolean }): void {
+    if (!report || !this.smokeCoordinator?.isEnabled) {
+      return;
+    }
+
+    this.isQuitting = true;
+    app.exit(report.success === true ? 0 : 1);
+  }
+
   private async showRecoveryWindow(profileId: string, payload: RecoveryWindowPayload): Promise<void> {
+    if (this.smokeCoordinator?.isEnabled) {
+      const report = await this.smokeCoordinator.recordFailure("recovery.window", payload.reason.message);
+      this.completeSmokeTest(report);
+      return;
+    }
+
     const recoveryUrl = new URL(RECOVERY_PAGE_URL);
     recoveryUrl.searchParams.set("profileId", payload.profileId);
     recoveryUrl.searchParams.set("profileName", payload.profileName);

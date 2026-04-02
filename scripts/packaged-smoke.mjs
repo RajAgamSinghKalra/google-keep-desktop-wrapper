@@ -1,11 +1,11 @@
-import { expect } from "@playwright/test";
-
 import {
-  findWindowByTitle,
-  launchPackagedApp,
+  createUserDataDirectory,
   locatePackagedExecutable,
-  waitForWindowTitles
+  removeDirectory
 } from "./electron-harness.mjs";
+import { spawn } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 function parseArguments(argv) {
   let executablePath;
@@ -24,58 +24,99 @@ function parseArguments(argv) {
 async function main() {
   const options = parseArguments(process.argv);
   const executablePath = options.executablePath ?? await locatePackagedExecutable();
-  const harness = await launchPackagedApp({
+  const userDataDir = await createUserDataDirectory("keeps-packaged-smoke-");
+  const smokeReportPath = path.join(userDataDir, "smoke-report.json");
+  const child = spawn(
     executablePath,
-    envOverrides: {
-      KEEPS_OPEN_SETTINGS_ON_START: "1"
+    [
+      `--user-data-dir=${userDataDir}`,
+      "--smoke-test",
+      `--smoke-report=${smokeReportPath}`
+    ],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        KEEPS_KEEP_URL: "about:blank",
+        KEEPS_DISABLE_TRAY: "1",
+        KEEPS_OPEN_SETTINGS_ON_START: "1"
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true
     }
+  );
+
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  child.stderr.on("data", (chunk) => {
+    stderr += String(chunk);
   });
 
   try {
-    const { electronApp } = harness;
+    const report = await waitForSmokeReport(smokeReportPath);
+    const exitCode = await waitForExit(child);
 
-    await waitForWindowTitles(electronApp, [
-      "Keeps Desktop Settings",
-      "Welcome to Keeps Desktop"
-    ]);
-
-    const settingsWindow = await findWindowByTitle(electronApp, "Keeps Desktop Settings");
-    const onboardingWindow = await findWindowByTitle(electronApp, "Welcome to Keeps Desktop");
-
-    await expect(settingsWindow.getByRole("heading", { name: "Multi-window profile shells" })).toBeVisible();
-    await expect(onboardingWindow.getByRole("button", { name: "Finish and Open Keep" })).toBeVisible();
-
-    const localBridgeType = await settingsWindow.evaluate(() => typeof window.keeps?.settings?.get);
-    if (localBridgeType !== "function") {
-      throw new Error(`Local preload bridge is unavailable in the packaged app. Received "${localBridgeType}".`);
+    if (report.success !== true) {
+      throw new Error(`Packaged smoke report failed: ${JSON.stringify(report, null, 2)}`);
     }
 
-    await onboardingWindow.getByRole("button", { name: "Finish and Open Keep" }).click();
-    await waitForWindowTitles(electronApp, ["Keeps Desktop - Default"]);
+    if (report.settingsBridgeType !== "function" || report.onboardingBridgeType !== "function") {
+      throw new Error(`Packaged smoke report captured an invalid local bridge result: ${JSON.stringify(report, null, 2)}`);
+    }
 
-    const remoteBridgeType = await electronApp.evaluate(async ({ BrowserWindow }) => {
-      const profileWindow = BrowserWindow.getAllWindows().find((window) => window.getTitle() === "Keeps Desktop - Default");
-      const keepView = profileWindow?.contentView.children[0];
+    if (report.remoteBridgeType !== "undefined") {
+      throw new Error(`Packaged smoke report captured an invalid remote bridge result: ${JSON.stringify(report, null, 2)}`);
+    }
 
-      if (!keepView) {
-        return "missing";
-      }
-
-      return keepView.webContents.executeJavaScript("typeof window.keeps");
-    });
-
-    if (remoteBridgeType !== "undefined") {
-      throw new Error(`Remote Keep surface exposed an unexpected preload bridge value: "${remoteBridgeType}".`);
+    if (exitCode !== 0) {
+      throw new Error(`Packaged smoke app exited with code ${String(exitCode)}.\nSTDOUT:\n${stdout}\nSTDERR:\n${stderr}`);
     }
 
     console.log(JSON.stringify({
       executablePath,
-      userDataDir: harness.userDataDir,
+      userDataDir,
+      smokeReportPath,
       result: "ok"
     }, null, 2));
   } finally {
-    await harness.cleanup();
+    child.kill("SIGTERM");
+    await removeDirectory(userDataDir);
   }
+}
+
+async function waitForSmokeReport(smokeReportPath, timeoutMs = 180_000) {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    try {
+      const raw = await fs.readFile(smokeReportPath, "utf8");
+      return JSON.parse(raw);
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  throw new Error(`Timed out waiting for the packaged smoke report at ${smokeReportPath}.`);
+}
+
+async function waitForExit(child, timeoutMs = 30_000) {
+  return await Promise.race([
+    new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", (code) => resolve(code));
+    }),
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error(`Timed out waiting for packaged app exit after ${timeoutMs}ms.`)), timeoutMs);
+    })
+  ]);
 }
 
 await main();

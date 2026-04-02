@@ -35,4 +35,16 @@ describe("launch action parsing", () => {
     expect(request.exportDiagnostics).toBe(true);
     expect(request.updaterDisabled).toBe(true);
   });
+
+  it("parses packaged smoke-test arguments", () => {
+    const request = parseLaunchRequest([
+      "Keeps Desktop.exe",
+      "--smoke-test",
+      "--smoke-report=C:\\temp\\keeps-smoke-report.json"
+    ]);
+
+    expect(request.kind).toBe("default");
+    expect(request.smokeMode).toBe(true);
+    expect(request.smokeReportPath).toBe("C:\\temp\\keeps-smoke-report.json");
+  });
 });
