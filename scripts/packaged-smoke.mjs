@@ -108,6 +108,10 @@ async function waitForSmokeReport(smokeReportPath, timeoutMs = 180_000) {
 }
 
 async function waitForExit(child, timeoutMs = 30_000) {
+  if (child.exitCode !== null) {
+    return child.exitCode;
+  }
+
   return await Promise.race([
     new Promise((resolve, reject) => {
       child.once("error", reject);
