@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <title>Keeps Desktop Recovery</title>
+    <link rel="stylesheet" href="./index.css" />
+  </head>
+  <body>
+    <main class="recovery-shell">
+      <section class="hero-card">
+        <img class="brand-mark" src="../../assets/logo.svg" alt="Keeps Desktop logo" />
+        <p class="eyebrow">Recovery</p>
+        <h1 id="recovery-title">Google Keep needs attention</h1>
+        <p id="recovery-message" class="message"></p>
+        <div class="meta-grid">
+          <p class="meta-item">Profile <strong id="recovery-profile"></strong></p>
+          <p class="meta-item">Connection <strong id="recovery-state"></strong></p>
+          <p class="meta-item">Shell <strong id="recovery-shell-state"></strong></p>
+        </div>
+        <p id="recovery-last-success" class="supporting-text"></p>
+        <p id="recovery-source" class="supporting-text"></p>
+        <p id="recovery-failure" class="failure-panel"></p>
+      </section>
+
+      <section class="action-card">
+        <p class="eyebrow">Recovery Actions</p>
+        <div class="action-grid">
+          <button id="reload-button" class="primary-button" type="button">Reload Profile</button>
+          <button id="show-window-button" class="secondary-button" type="button">Focus Profile Window</button>
+          <button id="open-browser-button" class="ghost-button" type="button">Open in Browser</button>
+        </div>
+        <div class="action-grid session-grid">
+          <button id="signout-button" class="ghost-button" type="button">Sign Out Profile</button>
+          <button id="clear-cookies-button" class="ghost-button" type="button">Clear Cookies Only</button>
+          <button id="reauth-button" class="ghost-button" type="button">Require Re-Auth</button>
+          <button id="reset-button" class="secondary-button" type="button">Reset Full Session</button>
+        </div>
+        <div id="focus-alternatives" class="action-grid alternatives" hidden></div>
+        <div class="action-grid support-grid">
+          <button id="refresh-status-button" class="ghost-button" type="button">Refresh Status</button>
+          <button id="export-diagnostics-button" class="ghost-button" type="button">Export Diagnostics</button>
+          <button id="docs-button" class="ghost-button" type="button">Google Sign-In Policy</button>
+          <button id="issue-button" class="ghost-button" type="button">Report Issue</button>
+        </div>
+        <p id="recovery-busy" class="feedback" hidden aria-live="polite"></p>
+        <p id="recovery-feedback" class="feedback" aria-live="polite"></p>
+      </section>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

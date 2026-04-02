@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  validate:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate repository metadata
+        run: npm run validate:metadata
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run Electron end-to-end tests
+        run: npm run test:e2e
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Run Electronegativity
+        run: npm run security:scan
+
+      - name: Upload Electronegativity results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: electronegativity.sarif
+
+      - name: Run performance benchmark
+        run: npm run test:perf
+
+      - name: Build unpacked package
+        run: npm run dist:dir
+
+      - name: Run packaged smoke test
+        run: npm run smoke:packaged
+
+      - name: Upload performance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results
+          path: test-results/perf/perf-results.json
+          if-no-files-found: warn

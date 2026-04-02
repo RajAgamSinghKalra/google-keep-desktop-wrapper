@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement for the wrapper
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please focus on wrapper features, not features that belong inside Google Keep itself.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      placeholder: What is frustrating or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      placeholder: What should the wrapper do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      placeholder: What other approaches did you consider?

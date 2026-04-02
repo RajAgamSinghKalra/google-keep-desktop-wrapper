@@ -1,0 +1,148 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build_release:
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+      security-events: write
+    outputs:
+      channel: ${{ steps.release_meta.outputs.channel }}
+      prerelease: ${{ steps.release_meta.outputs.prerelease }}
+      version: ${{ steps.release_meta.outputs.version }}
+      tag: ${{ steps.release_meta.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate signing configuration
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_CERTIFICATE_PUBLISHER_NAME: ${{ secrets.AZURE_CERTIFICATE_PUBLISHER_NAME }}
+          AZURE_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_CERTIFICATE_PROFILE_NAME }}
+          AZURE_CODE_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT_NAME }}
+        run: |
+          $required = @(
+            "AZURE_TENANT_ID",
+            "AZURE_CLIENT_ID",
+            "AZURE_CLIENT_SECRET",
+            "AZURE_TRUSTED_SIGNING_ENDPOINT",
+            "AZURE_CERTIFICATE_PUBLISHER_NAME",
+            "AZURE_CERTIFICATE_PROFILE_NAME",
+            "AZURE_CODE_SIGNING_ACCOUNT_NAME"
+          )
+
+          $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item "env:$_").Value) }
+          if ($missing.Count -gt 0) {
+            throw "Missing required Azure Trusted Signing configuration: $($missing -join ', ')"
+          }
+
+      - name: Validate release metadata
+        id: release_meta
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_EVENT_REPOSITORY_NAME: ${{ github.event.repository.name }}
+        run: node ./scripts/validate-release.mjs --mode=release --write-github-output
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run Electron end-to-end tests
+        run: npm run test:e2e
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Run Electronegativity
+        run: npm run security:scan
+
+      - name: Upload Electronegativity results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: electronegativity.sarif
+
+      - name: Run performance benchmark
+        run: npm run test:perf
+
+      - name: Build signed release artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEPS_GH_OWNER: ${{ github.repository_owner }}
+          KEEPS_GH_REPO: ${{ github.event.repository.name }}
+          KEEPS_REQUIRE_CODE_SIGNING: "1"
+          KEEPS_RELEASE_CHANNEL: ${{ steps.release_meta.outputs.channel }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_CERTIFICATE_PUBLISHER_NAME: ${{ secrets.AZURE_CERTIFICATE_PUBLISHER_NAME }}
+          AZURE_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_CERTIFICATE_PROFILE_NAME }}
+          AZURE_CODE_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT_NAME }}
+        run: npm run dist
+
+      - name: Run packaged smoke test
+        run: npm run smoke:packaged
+
+      - name: Upload performance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results-${{ github.ref_name }}
+          path: test-results/perf/perf-results.json
+          if-no-files-found: warn
+
+      - name: Upload release artifacts for promotion
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: release/**
+          if-no-files-found: error
+
+  publish_release:
+    runs-on: ubuntu-latest
+    needs: build_release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download validated release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-artifacts
+          path: release
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build_release.outputs.tag }}
+          prerelease: ${{ needs.build_release.outputs.prerelease == 'true' }}
+          files: |
+            release/**/*.exe
+            release/**/*.zip
+            release/**/*.yml
+            release/**/*.blockmap

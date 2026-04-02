@@ -1,0 +1,61 @@
+{
+  "name": "keeps-desktop",
+  "version": "0.1.0",
+  "description": "Neutral Windows desktop wrapper for Google Keep.",
+  "productName": "Keeps Desktop",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/index.js",
+  "author": "Raj Agam Singh Kalra and contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RajAgamSinghKalra/google-keep-desktop-wrapper.git"
+  },
+  "homepage": "https://github.com/RajAgamSinghKalra/google-keep-desktop-wrapper",
+  "bugs": {
+    "url": "https://github.com/RajAgamSinghKalra/google-keep-desktop-wrapper/issues"
+  },
+  "keywords": [
+    "electron",
+    "google-keep",
+    "desktop-wrapper",
+    "windows",
+    "notes"
+  ],
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && node ./scripts/copy-static.mjs",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "dev": "npm run build && electron .",
+    "start": "electron .",
+    "test": "npm run build && vitest run && playwright test",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:packaged": "npm run dist:dir && npm run smoke:packaged",
+    "test:perf": "node ./scripts/perf-budget.mjs",
+    "test:perf:strict": "node ./scripts/perf-budget.mjs --strict",
+    "security:scan": "npx @doyensec/electronegativity@1.9.0 -i . -s medium -r -o electronegativity.sarif",
+    "smoke:packaged": "node ./scripts/packaged-smoke.mjs",
+    "validate:metadata": "node ./scripts/validate-release.mjs --mode=metadata",
+    "validate:release": "node ./scripts/validate-release.mjs --mode=release",
+    "dist:dir": "npm run build && electron-builder --config electron-builder.config.mjs --dir",
+    "dist": "npm run build && electron-builder --config electron-builder.config.mjs",
+    "dist:publish": "npm run validate:release && npm run dist"
+  },
+  "dependencies": {
+    "electron-store": "^11.0.2",
+    "electron-updater": "^6.8.3",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^2.1.1",
+    "@playwright/test": "^1.59.0",
+    "@types/node": "^24.8.1",
+    "electron": "^41.1.1",
+    "electron-builder": "^26.8.1",
+    "playwright": "^1.59.0",
+    "rimraf": "^6.1.3",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}

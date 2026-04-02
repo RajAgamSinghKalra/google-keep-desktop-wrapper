@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <title>Welcome to Keeps Desktop</title>
+    <link rel="stylesheet" href="./index.css" />
+  </head>
+  <body>
+    <main class="onboarding-shell">
+      <section class="hero-card">
+        <div>
+          <p class="eyebrow">Welcome</p>
+          <h1>Build a desktop shell around Google Keep, not a second note app.</h1>
+          <p class="lede">
+            Keeps Desktop keeps Google sign-in and note data inside each embedded profile partition. The wrapper only manages windows, startup behavior, recovery, diagnostics, and updates.
+          </p>
+          <p id="profile-summary" class="supporting-text"></p>
+          <p id="health-note" class="supporting-text"></p>
+        </div>
+        <img class="brand-mark" src="../../assets/logo.svg" alt="Keeps Desktop logo" />
+      </section>
+
+      <section class="step-grid">
+        <article class="card">
+          <p class="eyebrow">1. Sign-In Limits</p>
+          <h2>Embedded Google sign-in can be blocked.</h2>
+          <p>
+            If Google refuses the embedded browser, the app opens a recovery window with reload, sign-out, cookie-clear, re-auth, reset, and browser fallback actions.
+          </p>
+        </article>
+        <article class="card">
+          <p class="eyebrow">2. Profile Isolation</p>
+          <h2>Each profile gets its own persistent partition.</h2>
+          <p>
+            Work and personal windows stay isolated. Import and export only move wrapper metadata, never cookies, cached Keep data, or note content.
+          </p>
+        </article>
+        <article class="card">
+          <p class="eyebrow">3. Diagnostics</p>
+          <h2>Wrapper diagnostics stay local first.</h2>
+          <p>
+            Diagnostics and telemetry apply only to the wrapper. They exclude note content, page DOM, and cookies, and can remain local-only if you prefer.
+          </p>
+        </article>
+      </section>
+
+      <section class="preferences-card">
+        <div>
+          <p class="eyebrow">Recommended Defaults</p>
+          <h2>Choose your wrapper behavior</h2>
+        </div>
+        <div class="preference-grid">
+          <label class="toggle-row">
+            <span>Release channel</span>
+            <select id="release-channel">
+              <option value="latest">Stable</option>
+              <option value="beta">Beta</option>
+            </select>
+          </label>
+          <label class="toggle-row">
+            <input id="close-to-tray" type="checkbox" />
+            <span>Hide profile windows to tray when closing</span>
+          </label>
+          <label class="toggle-row">
+            <input id="start-minimized" type="checkbox" />
+            <span>Start hidden on Windows login launches</span>
+          </label>
+          <label class="toggle-row">
+            <input id="restore-windows" type="checkbox" />
+            <span>Restore open profile windows on launch</span>
+          </label>
+          <label class="toggle-row">
+            <input id="show-notifications" type="checkbox" />
+            <span>Show wrapper-native recovery and update notifications</span>
+          </label>
+          <label class="toggle-row">
+            <span>Telemetry consent</span>
+            <select id="telemetry-consent">
+              <option value="unset">Decide later</option>
+              <option value="enabled">Enable error-only diagnostics</option>
+              <option value="disabled">Disable remote diagnostics</option>
+            </select>
+          </label>
+        </div>
+        <div class="action-row">
+          <button id="recommended-button" class="secondary-button" type="button">Use Recommended Defaults</button>
+          <button id="finish-button" class="primary-button" type="button">Finish and Open Keep</button>
+          <button id="finish-settings-button" class="ghost-button" type="button">Open Settings Next Launch</button>
+          <button id="skip-button" class="ghost-button" type="button">Skip with Recommended Defaults</button>
+        </div>
+        <p id="onboarding-busy" class="feedback" hidden aria-live="polite"></p>
+        <p id="onboarding-feedback" class="feedback" aria-live="polite"></p>
+      </section>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

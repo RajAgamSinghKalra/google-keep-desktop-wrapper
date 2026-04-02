@@ -1,0 +1,151 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <title>Keeps Desktop Settings</title>
+    <link rel="stylesheet" href="./index.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <aside class="brand-panel">
+        <img class="brand-mark" src="../../assets/logo.svg" alt="Keeps Desktop logo" />
+        <p class="eyebrow">Desktop Wrapper</p>
+        <h1>Keeps Desktop</h1>
+        <p class="lede">
+          Manage multi-window profiles, recovery tools, diagnostics, and update channels without touching note content.
+        </p>
+
+        <div class="sidebar-actions">
+          <button id="show-app-button" class="primary-button" type="button">Open Last Used Profile</button>
+          <button id="open-recovery-button" class="secondary-button" type="button">Open Recovery for Last Used</button>
+          <button id="hide-app-button" class="secondary-button" type="button">Hide All Profile Windows</button>
+          <button id="open-onboarding-button" class="secondary-button" type="button">Open Welcome Guide</button>
+          <button id="export-diagnostics-button" class="ghost-button" type="button">Export Diagnostics</button>
+          <button id="export-settings-button" class="ghost-button" type="button">Export Wrapper Settings</button>
+          <button id="import-settings-button" class="ghost-button" type="button">Import Wrapper Settings</button>
+        </div>
+
+        <div id="import-preview" class="import-preview" hidden>
+          <p class="import-heading">Pending import preview</p>
+          <p id="import-preview-text" class="helper-copy"></p>
+          <p id="import-preview-details" class="helper-copy"></p>
+          <div class="action-row">
+            <button id="import-apply-button" class="primary-button" type="button">Apply Import</button>
+            <button id="import-cancel-button" class="ghost-button" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <p id="settings-feedback" class="feedback" aria-live="polite">Loading wrapper state…</p>
+      </aside>
+
+      <main class="content-panel">
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <p class="eyebrow">Profiles</p>
+              <h2>Multi-window profile shells</h2>
+              <p class="section-copy">
+                Open multiple Keep windows at once, inspect runtime shell state, and launch profile-scoped recovery workflows.
+              </p>
+            </div>
+            <form id="create-profile-form" class="inline-form">
+              <input id="new-profile-name" type="text" maxlength="64" placeholder="Add a profile name" aria-label="New profile name" />
+              <button class="primary-button" type="submit">Create Profile</button>
+            </form>
+          </div>
+          <div id="profiles-list" class="profiles-list"></div>
+        </section>
+
+        <section class="card settings-grid">
+          <div>
+            <p class="eyebrow">Desktop</p>
+            <h2>Startup and tray behavior</h2>
+            <div class="toggle-grid">
+              <label class="toggle-row"><input id="close-to-tray" type="checkbox" /><span>Hide profile windows to tray when closing</span></label>
+              <label class="toggle-row"><input id="launch-on-startup" type="checkbox" /><span>Launch at Windows sign-in</span></label>
+              <label class="toggle-row"><input id="start-minimized" type="checkbox" /><span>Start hidden or minimized</span></label>
+              <label class="toggle-row"><input id="restore-profile-windows" type="checkbox" /><span>Restore open profile windows on launch</span></label>
+              <label class="toggle-row"><input id="show-wrapper-notifications" type="checkbox" /><span>Show native wrapper notifications</span></label>
+              <label class="toggle-row"><input id="open-settings-next-launch" type="checkbox" /><span>Open settings automatically next launch</span></label>
+              <label class="toggle-row"><input id="repeat-onboarding" type="checkbox" /><span>Show onboarding again on the next manual launch</span></label>
+            </div>
+          </div>
+
+          <div>
+            <p class="eyebrow">Updates</p>
+            <h2>Release channel and updater</h2>
+            <label class="select-row"><span>Release channel</span><select id="release-channel"><option value="latest">Stable</option><option value="beta">Beta</option></select></label>
+            <label class="toggle-row"><input id="check-updates" type="checkbox" /><span>Check for updates on launch</span></label>
+            <p id="update-status" class="status-panel">No update activity yet.</p>
+            <div class="action-row">
+              <button id="check-updates-button" class="secondary-button" type="button">Check Now</button>
+              <button id="download-update-button" class="secondary-button" type="button">Download</button>
+              <button id="apply-update-button" class="primary-button" type="button">Restart to Install</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card utility-grid">
+          <div>
+            <p class="eyebrow">Diagnostics</p>
+            <h2>Reliability controls</h2>
+            <p class="section-copy">
+              Local diagnostics stay available regardless of telemetry consent. Remote diagnostics remain opt-in and should only send redacted wrapper error metadata.
+            </p>
+            <label class="select-row"><span>Telemetry consent</span><select id="telemetry-consent"><option value="unset">Ask me later</option><option value="enabled">Enable remote error diagnostics</option><option value="disabled">Disable remote diagnostics</option></select></label>
+            <p id="telemetry-summary" class="helper-copy"></p>
+            <div class="action-row">
+              <button id="enter-safe-mode-button" class="secondary-button" type="button">Enter Safe Mode</button>
+              <button id="reset-wrapper-state-button" class="danger-button" type="button">Reset Wrapper State</button>
+            </div>
+          </div>
+
+          <div>
+            <p class="eyebrow">Health</p>
+            <h2>Wrapper runtime state</h2>
+            <div class="health-grid">
+              <div class="health-item"><span class="health-label">Runtime mode</span><strong id="health-runtime-mode"></strong></div>
+              <div class="health-item"><span class="health-label">Storage mode</span><strong id="health-storage-mode"></strong></div>
+              <div class="health-item"><span class="health-label">Diagnostics</span><strong id="health-telemetry-mode"></strong></div>
+              <div class="health-item"><span class="health-label">Last error</span><strong id="health-last-error"></strong></div>
+            </div>
+            <div class="path-stack">
+              <p class="path-label">Diagnostics directory</p>
+              <p id="diagnostics-directory" class="path-value"></p>
+              <p class="path-label">State directory</p>
+              <p id="state-directory" class="path-value"></p>
+              <p class="path-label">Current state file</p>
+              <p id="current-state-path" class="path-value"></p>
+              <p class="path-label">Backup state file</p>
+              <p id="backup-state-path" class="path-value"></p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="action-dialog" class="action-dialog" aria-labelledby="dialog-title">
+      <form id="action-dialog-form" class="dialog-form" method="dialog">
+        <p class="eyebrow">Review Action</p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-description" class="section-copy"></p>
+        <label id="dialog-input-row" class="dialog-field" hidden>
+          <span id="dialog-input-label"></span>
+          <input id="dialog-input" type="text" maxlength="64" autocomplete="off" />
+        </label>
+        <p id="dialog-error" class="dialog-error" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button id="dialog-cancel-button" class="ghost-button" type="button">Cancel</button>
+          <button id="dialog-confirm-button" class="primary-button" type="submit">Continue</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>
