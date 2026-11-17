@@ -21,6 +21,15 @@ describe("navigation allowlist", () => {
     expect(isAllowedInAppUrl("file:///etc/passwd")).toBe(false);
   });
 
+  it("rejects Google URLs containing credentials or a nonstandard port", () => {
+    expect(isAllowedInAppUrl("https://attacker:secret@keep.google.com/"))
+      .toBe(false);
+    expect(isAllowedInAppUrl("https://keep.google.com:8443/"))
+      .toBe(false);
+    expect(isAllowedExternalUrl("https://attacker:secret@example.com/"))
+      .toBe(false);
+  });
+
   it("allows only notifications for approved origins", () => {
     expect(isAllowedNotificationOrigin("https://keep.google.com")).toBe(true);
     expect(isAllowedNotificationOrigin("https://news.ycombinator.com")).toBe(false);

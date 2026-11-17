@@ -17,9 +17,13 @@ function isAllowedGoogleHost(hostname: string): boolean {
   return allowedDomainPatterns.some((pattern) => pattern.test(hostname));
 }
 
+function hasStandardHttpsOrigin(parsed: URL): boolean {
+  return parsed.username.length === 0 && parsed.password.length === 0 && parsed.port.length === 0;
+}
+
 export function isAllowedGoogleHttpsUrl(candidate: string): boolean {
   const parsed = parseHttpsUrl(candidate);
-  return parsed !== null && isAllowedGoogleHost(parsed.hostname);
+  return parsed !== null && hasStandardHttpsOrigin(parsed) && isAllowedGoogleHost(parsed.hostname);
 }
 
 export function isAllowedInAppUrl(candidate: string): boolean {
@@ -30,7 +34,7 @@ export function isAllowedInAppUrl(candidate: string): boolean {
       return parsed.pathname === "blank";
     }
 
-    return parsed.protocol === "https:" && isAllowedGoogleHost(parsed.hostname);
+    return parsed.protocol === "https:" && hasStandardHttpsOrigin(parsed) && isAllowedGoogleHost(parsed.hostname);
   } catch {
     return false;
   }
@@ -42,7 +46,7 @@ export function isAllowedMainFrameUrl(candidate: string): boolean {
 
 export function isAllowedPopupUrl(candidate: string): boolean {
   const parsed = parseHttpsUrl(candidate);
-  if (!parsed) {
+  if (!parsed || !hasStandardHttpsOrigin(parsed)) {
     return false;
   }
 
@@ -54,15 +58,16 @@ export function isAllowedNotificationOrigin(candidate: string): boolean {
 }
 
 export function isAllowedExternalUrl(candidate: string): boolean {
-  return parseHttpsUrl(candidate) !== null;
+  const parsed = parseHttpsUrl(candidate);
+  return parsed !== null && parsed.username.length === 0 && parsed.password.length === 0;
 }
 
 export function isKeepUrl(candidate: string): boolean {
   const parsed = parseHttpsUrl(candidate);
-  return parsed !== null && /^keep\.google\.com$/i.test(parsed.hostname);
+  return parsed !== null && hasStandardHttpsOrigin(parsed) && /^keep\.google\.com$/i.test(parsed.hostname);
 }
 
 export function isGoogleAccountsUrl(candidate: string): boolean {
   const parsed = parseHttpsUrl(candidate);
-  return parsed !== null && /^accounts\.google\.com$/i.test(parsed.hostname);
+  return parsed !== null && hasStandardHttpsOrigin(parsed) && /^accounts\.google\.com$/i.test(parsed.hostname);
 }
